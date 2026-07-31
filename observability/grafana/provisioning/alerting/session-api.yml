@@ -1,0 +1,77 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: session-api
+    folder: Alerts
+    interval: 1m
+    rules:
+      - uid: sessions-pool-timeouts
+        title: session-api cannot get a database connection
+        condition: THRESHOLD
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: session-api
+          severity: critical
+        annotations:
+          summary: >-
+            Session lookups are failing because the connection pool has no free
+            connections. Authenticated requests are being rejected.
+        data:
+          - refId: RATE
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: sessions-prom
+            model:
+              refId: RATE
+              instant: true
+              expr: sum(rate(session_lookup_errors_total[5m]))
+          - refId: THRESHOLD
+            datasourceUid: __expr__
+            model:
+              refId: THRESHOLD
+              type: threshold
+              expression: RATE
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+
+      - uid: sessions-lookup-latency
+        title: session-api lookup latency is elevated
+        condition: THRESHOLD
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: session-api
+          severity: warning
+        annotations:
+          summary: >-
+            p95 session resolution is above 250ms, so every authenticated
+            request in the product is paying for it.
+        data:
+          - refId: P95
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: sessions-prom
+            model:
+              refId: P95
+              instant: true
+              expr: >-
+                histogram_quantile(0.95,
+                  sum(rate(session_lookup_duration_seconds_bucket[5m])) by (le))
+          - refId: THRESHOLD
+            datasourceUid: __expr__
+            model:
+              refId: THRESHOLD
+              type: threshold
+              expression: P95
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.25]

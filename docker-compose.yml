@@ -1,0 +1,75 @@
+name: codity-demo-sessions
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sessions-postgres
+    environment:
+      POSTGRES_USER: sessions
+      POSTGRES_PASSWORD: sessions
+      POSTGRES_DB: sessions
+    ports:
+      - "5443:5432"
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sessions -d sessions"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  session-api:
+    build: ./api
+    container_name: session-api
+    ports:
+      - "8097:8097"
+    environment:
+      SERVICE_NAME: session-api
+      DATABASE_URL: postgresql://sessions:sessions@postgres:5432/sessions
+      POOL_MAX_SIZE: "10"
+      SESSION_CACHE_TTL_SECONDS: "180"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8097/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  traffic:
+    build: ./loadtest
+    container_name: sessions-traffic
+    environment:
+      TARGET_URL: http://session-api:8097
+      REQUESTS_PER_SECOND: "150"
+      HOT_SESSIONS: "2000"
+    depends_on:
+      session-api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: sessions-prometheus
+    ports:
+      - "9093:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=12h
+
+  grafana:
+    image: grafana/grafana:11.5.1
+    container_name: sessions-grafana
+    ports:
+      - "3003:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus

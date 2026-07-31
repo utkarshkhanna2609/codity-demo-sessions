@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: session-api
+    static_configs:
+      - targets: ["session-api:8097"]
+        labels:
+          service: session-api
