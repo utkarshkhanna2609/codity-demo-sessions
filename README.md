@@ -21,8 +21,9 @@ curl -s localhost:8097/v1/sessions/sess-000123 | jq
 curl -s localhost:8097/status | jq
 ```
 
-The first boot seeds 2,000 users, one live session each, and 1.5M activity
-rows — allow it a minute before `session-api` comes up healthy.
+The first boot seeds 2,000 users, one live session each, and 6M activity rows —
+allow it a couple of minutes before `session-api` comes up healthy. If the API
+exits once while Postgres is still initialising, `docker compose up -d` again.
 
 Grafana is on <http://localhost:3003> (`admin` / `admin`) with Prometheus
 provisioned and two alert rules under **Alerts → session-api**.
@@ -33,7 +34,7 @@ provisioned and two alert rules under **Alerts → session-api**.
 |---|---|---|
 | `users` | 2,000 | account and plan |
 | `sessions` | 2,000 | one live session per user, `token` is the primary key |
-| `activity` | 1,500,000 | append-only feed; a session lookup returns the user's count |
+| `activity` | 6,000,000 | append-only feed; a session lookup returns the user's count |
 
 ## Caching
 

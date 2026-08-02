@@ -35,7 +35,7 @@ WHERE NOT EXISTS (SELECT 1 FROM sessions);
 INSERT INTO activity (user_id, kind)
 SELECT 1 + (i % 2000),
        (ARRAY['login', 'view', 'edit', 'export'])[1 + (i % 4)]
-FROM generate_series(1, 1500000) AS i
+FROM generate_series(1, 6000000) AS i
 WHERE NOT EXISTS (SELECT 1 FROM activity);
 
 ANALYZE users;
